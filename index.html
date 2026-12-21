@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scanner Drift — Playground — Ash Cunningham</title>
+<meta name="description" content="A playground by Ash Cunningham: type your own words, add your own images, then scroll and move your mouse to drag them across the scanner glass.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;900&display=swap">
+<style>
+:root{
+  --bg:#ffffff; --ink:#111111; --grey:#8d8d8d; --rule:#e8e8e8; --tile:#f2f2f0;
+  --sans:"Albert Sans","Helvetica Neue",Helvetica,Arial,sans-serif;
+  --t-s:clamp(13px,.95vw,15px); --t-m:clamp(17px,1.5vw,22px);
+  --pad:clamp(16px,3vw,44px);
+  --display:"Albert Sans","Helvetica Neue",Arial,sans-serif; --display-w:900; --display-ls:-.04em;
+}
+body.black{ --bg:#000; --ink:#f4f4f0; --grey:#8d8d8d; --rule:#262626; --tile:#141414; }
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);transition:background .3s,color .3s}
+body{font-family:var(--sans);font-size:var(--t-s);line-height:1.35;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:1px solid var(--ink);outline-offset:3px}
+p,h1,h2,figure{margin:0}
+h1,h2{font:inherit}
+
+/* header, same rhythm as the portfolio */
+.top{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:clamp(12px,1.6vw,24px);padding:max(14px,env(safe-area-inset-top,0px)) var(--pad) 0}
+.brand{grid-column:1 / span 6;color:var(--grey);transition:color .15s}
+.brand:hover{color:var(--ink)}
+.back{grid-column:10 / span 3;justify-self:end;color:var(--grey)}
+.back:hover{color:var(--ink)}
+.phead{padding:clamp(56px,9vw,140px) var(--pad) 0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:clamp(12px,1.6vw,24px)}
+.phead h1{grid-column:1 / span 8;font-size:clamp(24px,2.35vw,38px);line-height:1.12;letter-spacing:-.02em;text-wrap:balance}
+.phead .g{color:var(--grey)}
+.meta{grid-column:1 / -1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,1.6vw,24px);margin-top:clamp(28px,4vw,56px);border-top:1px solid var(--rule);padding-top:.7em}
+.meta dt{color:var(--grey)} .meta dd{margin:0}
+
+/* the glass: whatever visitors type and add */
+.glass{display:grid;row-gap:clamp(60px,10vw,160px);padding:clamp(80px,12vw,180px) var(--pad) 70vh}
+.line{font-family:var(--display);font-weight:var(--display-w);letter-spacing:var(--display-ls);
+  font-size:clamp(3.2rem,15vw,15rem);line-height:.84;overflow-wrap:anywhere;max-width:100%}
+.line.l{justify-self:start} .line.r{justify-self:end;text-align:right} .line.c{justify-self:center;text-align:center}
+.pic{max-width:min(62vw,820px)}
+.pic.l{justify-self:start;margin-left:6vw} .pic.r{justify-self:end;margin-right:4vw} .pic.c{justify-self:center}
+.pic img{display:block;width:100%;height:auto;max-height:80vh;object-fit:contain}
+.ph{width:min(52vw,640px);aspect-ratio:4/3;display:grid;place-items:end start;padding:1rem;color:var(--ink);
+  background:radial-gradient(circle,var(--ink) 34%,transparent 36%) 0 0/14px 14px,var(--tile);border:1px solid var(--ink)}
+.ph span{background:var(--bg);padding:.2em .5em}
+body.black .ph{background:radial-gradient(circle,#fff 30%,transparent 32%) 0 0/16px 16px,#000;text-shadow:0 0 8px #8fd3ff}
+
+/* drop target */
+body.dragging::after{content:"Drop images onto the glass";position:fixed;inset:12px;z-index:50;display:grid;place-items:center;
+  border:2px dashed var(--ink);background:color-mix(in srgb,var(--bg) 85%,transparent);font-size:var(--t-m);pointer-events:none}
+
+/* composer: pinned to the bottom so it's always within reach while scrolling */
+.dock{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:40;
+  width:min(940px,calc(100vw - 2*var(--pad)));background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);border:1px solid var(--rule);border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.08);padding:10px}
+.row{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.words{flex:1 1 260px;min-height:40px;max-height:96px;resize:vertical;border:1px solid var(--rule);border-radius:8px;background:var(--bg);padding:9px 11px;line-height:1.3}
+.btn{border:1px solid var(--rule);background:var(--bg);border-radius:8px;padding:0 12px;min-height:40px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:.4em}
+.btn:hover{border-color:var(--ink)}
+.btn.solid{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+select.btn{padding-right:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.hint{color:var(--grey);font-size:12px;margin:8px 2px 0;display:flex;justify-content:space-between;gap:1em;flex-wrap:wrap}
+.tuner{display:none;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 18px;margin-top:10px;padding-top:10px;border-top:1px solid var(--rule);font-size:12px;color:var(--grey)}
+.dock.open .tuner{display:grid}
+.tuner label{display:grid;gap:2px}
+.tuner input{width:100%;accent-color:var(--ink)}
+@media (max-width:640px){ .hint .k{display:none} .phead h1{grid-column:1 / -1} .meta{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (prefers-reduced-motion:reduce){ .hint .rm{display:inline} }
+.hint .rm{display:none}
+.hint #status{color:var(--ink)}
+.exp{position:relative;display:flex}
+.menu{position:absolute;right:0;bottom:calc(100% + 8px);min-width:210px;background:var(--bg);border:1px solid var(--rule);border-radius:10px;
+  box-shadow:0 16px 40px rgba(0,0,0,.12);padding:6px;display:grid;gap:2px}
+.menu[hidden]{display:none}
+.menu button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:6px;cursor:pointer;display:flex;justify-content:space-between;gap:1em}
+.menu button:hover,.menu button:focus-visible{background:var(--tile)}
+.menu button span{color:var(--grey)}
+.menu p{margin:4px 10px 6px;color:var(--grey);font-size:12px;line-height:1.35}
+.dock.busy .exp > .btn{opacity:.5;pointer-events:none}
+
+/* mode switch + slit-scan stage */
+.mode{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.mode button{border:0;background:var(--bg);padding:0 12px;min-height:38px;cursor:pointer}
+.mode button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.scan{display:none;height:420vh;position:relative}
+body.scanmode .scan{display:block}
+body.scanmode .glass{display:none}
+.stage{position:sticky;top:0;height:100vh;overflow:hidden}
+.stage canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+.scanhead{position:absolute;left:0;right:0;top:0;height:2px;background:#7df9ff;box-shadow:0 0 12px 2px #7df9ff;pointer-events:none}
+.only-scan{display:none}
+body.scanmode .only-drift{display:none}
+body.scanmode .only-scan{display:inline}
+body.scanmode .tuner .only-scan{display:grid}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="https://ashcunningham.com/">Design Practice of Ash Cunningham</a>
+  <a class="back" href="https://ashcunningham.com/">← Work</a>
+</header>
+
+<section class="phead" aria-label="About this playground">
+  <h1>Scanner Drift <span class="g">Type your own words and add your own images, then scroll and move your mouse to drag them across the scanner glass. The distortion stays where you leave it.</span></h1>
+  <dl class="meta">
+    <div><dt>Type</dt><dd>Playground</dd></div>
+    <div><dt>Made with</dt><dd>HTML, SVG filters, JS</dd></div>
+    <div><dt>Inspired by</dt><dd>Scanner art, photocopier glitch</dd></div>
+    <div><dt>Year</dt><dd>2026</dd></div>
+  </dl>
+</section>
+
+<main class="glass" id="glass" aria-live="polite"></main>
+
+<section class="scan" id="scan" aria-label="Slit-scan. Scroll to move the scan head.">
+  <div class="stage">
+    <canvas id="scanCanvas" role="img" aria-label="Your scan"></canvas>
+    <div class="scanhead" id="scanHead"></div>
+  </div>
+</section>
+
+<div class="dock" id="dock">
+  <div class="row">
+    <div class="mode" role="group" aria-label="Effect">
+      <button type="button" data-mode="drift" aria-pressed="true">Drift</button>
+      <button type="button" data-mode="scan" aria-pressed="false">Scan</button>
+    </div>
+    <label class="sr" for="words">Your words, one line per headline</label>
+    <textarea class="words" id="words" rows="1" spellcheck="false" placeholder="Type your words. Each line becomes a headline.">Scanner
+Drift
+Type anything</textarea>
+    <label class="btn" for="files">Add images<input class="sr" id="files" type="file" accept="image/*" multiple></label>
+    <label class="sr" for="font">Typeface</label>
+    <select class="btn" id="font" aria-label="Typeface">
+      <option value="grotesk">Grotesk</option>
+      <option value="serif">Serif</option>
+      <option value="mono">Mono</option>
+    </select>
+    <label class="sr" for="case">Letter case</label>
+    <select class="btn" id="case" aria-label="Letter case">
+      <option value="as">As typed</option>
+      <option value="upper">UPPERCASE</option>
+      <option value="lower">lowercase</option>
+    </select>
+    <button class="btn" id="theme" type="button" aria-pressed="false">Black</button>
+    <button class="btn" id="adjust" type="button" aria-expanded="false" aria-controls="tuner">Adjust</button>
+    <div class="exp">
+      <button class="btn" id="exportBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="exportMenu">Export</button>
+      <div class="menu" id="exportMenu" role="menu" hidden>
+        <button type="button" role="menuitem" data-fmt="png">PNG <span>image</span></button>
+        <button type="button" role="menuitem" data-fmt="jpg">JPG <span>image</span></button>
+        <button type="button" role="menuitem" data-fmt="svg">SVG <span>vector + filter</span></button>
+        <button type="button" role="menuitem" data-fmt="pdf">PDF <span>document</span></button>
+        <button type="button" role="menuitem" data-fmt="gif">GIF <span>animated loop</span></button>
+        <p>Saves what's on screen right now. The GIF loops from clean to your distortion and back.</p>
+      </div>
+    </div>
+    <button class="btn solid" id="clean" type="button">Clean the glass</button>
+  </div>
+  <div class="tuner" id="tuner">
+    <label class="only-drift">Warp (S-curves)<input data-k="warp" type="range" min="0" max="300" value="140"></label>
+    <label class="only-drift">Slices (row shifts)<input data-k="slice" type="range" min="0" max="200" value="70"></label>
+    <label class="only-drift">Streaks (sideways smear)<input data-k="streak" type="range" min="0" max="60" value="14"></label>
+    <label class="only-drift">Echo trail (scroll)<input data-k="echo" type="range" min="0" max="60" value="18"></label>
+    <label class="only-drift">Stretch (scroll)<input data-k="stretch" data-div="100" type="range" min="0" max="100" value="25"></label>
+    <label class="only-drift">Stretch (mouse)<input data-k="mouseStretch" data-div="100" type="range" min="0" max="100" value="20"></label>
+    <label class="only-drift">Echo trail (mouse)<input data-k="mouseEcho" type="range" min="0" max="80" value="26"></label>
+    <label class="only-drift">RGB fringe<input data-k="split" type="range" min="0" max="20" value="6"></label>
+    <label class="only-drift">Release (0 = hold)<input data-k="release" data-div="1000" type="range" min="0" max="100" value="0"></label>
+    <label class="only-scan">Lag (lower = more warp)<input data-s="lag" data-div="1000" type="range" min="10" max="300" value="50"></label>
+    <label class="only-scan">Follow sideways<input data-s="followX" data-div="100" type="range" min="0" max="200" value="100"></label>
+    <label class="only-scan">Follow up and down<input data-s="followY" data-div="100" type="range" min="0" max="150" value="35"></label>
+    <label class="only-scan">Wobble<input data-s="wobble" data-div="100" type="range" min="0" max="60" value="15"></label>
+    <button class="btn only-scan" id="autoScan" type="button">Auto scan</button>
+    <button class="btn" id="clearImgs" type="button">Remove my images</button>
+  </div>
+  <p class="hint"><span class="only-scan">Scroll to move the scan head. Move the mouse while it scans to bend what it captures, slowly for more warp.</span><span class="only-drift">Scroll to drag vertically. <span class="k">Move the mouse left and right to drag sideways.</span> Drop images anywhere.</span><span>Your images stay in your browser. Nothing is uploaded.</span><span class="rm">Your device has reduced motion turned on, so the effect is off.</span><span id="status" role="status" aria-live="polite"></span></p>
+</div>
+
+<script src="scanner-drift.js"></script>
+<script src="slitscan.js"></script>
+<script src="export.js"></script>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const glass = $('#glass'), words = $('#words'), files = $('#files'), dock = $('#dock');
+  const images = []; // object URLs; they never leave this browser
+  const imgEls = []; // decoded copies for the scan canvas
+  const drift = ScannerDrift.init();
+
+  const FONTS = {
+    grotesk: ['"Albert Sans","Helvetica Neue",Arial,sans-serif', 900, '-.04em'],
+    serif:   ['"Times New Roman",Times,Georgia,serif', 400, '-.03em'],
+    mono:    ['ui-monospace,Menlo,"Courier New",monospace', 700, '-.06em']
+  };
+  const SIDES = ['l', 'r', 'c', 'r', 'l'];
+  const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+  function currentLines() {
+    const mode = $('#case').value;
+    const setCase = s => mode === 'upper' ? s.toUpperCase() : mode === 'lower' ? s.toLowerCase() : s;
+    return words.value.split('\n').map(s => setCase(s.trim())).filter(Boolean);
+  }
+
+  function render() {
+    const mode = $('#case').value;
+    const setCase = s => mode === 'upper' ? s.toUpperCase() : mode === 'lower' ? s.toLowerCase() : s;
+    const lines = words.value.split('\n').map(s => setCase(s.trim())).filter(Boolean);
+    const out = [];
+    const n = Math.max(lines.length, images.length);
+    for (let i = 0; i < n; i++) {
+      if (lines[i]) out.push(`<h2 class="line ${SIDES[i % 5]}" data-scan>${esc(lines[i])}</h2>`);
+      if (images[i]) out.push(`<figure class="pic ${SIDES[(i + 2) % 5]}" data-scan><img src="${images[i]}" alt="Your image ${i + 1}"></figure>`);
+      // with no images yet, show one halftone plate as a prompt
+      if (!images.length && i === 0) out.push(`<div class="pic r" data-scan><div class="ph"><span>Add your own image</span></div></div>`);
+    }
+    if (!n) out.push(`<h2 class="line c" data-scan>Type something</h2>`);
+    glass.innerHTML = out.join('');
+    if (slit) slit.invalidate(); // new rows pick up the new words and images
+  }
+
+  function addFiles(list) {
+    const added = [...list].filter(f => f.type.startsWith('image/')).map(f => URL.createObjectURL(f));
+    images.push(...added);
+    Promise.all(added.map(u => { const im = new Image(); im.src = u; imgEls.push(im); return im.decode().catch(() => {}); })).then(render);
+    render();
+  }
+
+  let t; words.addEventListener('input', () => { clearTimeout(t); t = setTimeout(render, 120); });
+  files.addEventListener('change', e => { addFiles(e.target.files); files.value = ''; });
+
+  // drag and drop anywhere on the page
+  let depth = 0;
+  addEventListener('dragenter', e => { if ([...e.dataTransfer.types].includes('Files')) { depth++; document.body.classList.add('dragging'); } });
+  addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; document.body.classList.remove('dragging'); } });
+  addEventListener('dragover', e => e.preventDefault());
+  addEventListener('drop', e => { e.preventDefault(); depth = 0; document.body.classList.remove('dragging'); addFiles(e.dataTransfer.files); });
+
+  $('#font').addEventListener('change', e => {
+    const [f, w, ls] = FONTS[e.target.value], r = document.documentElement.style;
+    r.setProperty('--display', f); r.setProperty('--display-w', w); r.setProperty('--display-ls', ls);
+  });
+  $('#case').addEventListener('change', render);
+
+  // export menu
+  const expBtn = $('#exportBtn'), menu = $('#exportMenu'), status = $('#status');
+  const closeMenu = () => { menu.hidden = true; expBtn.setAttribute('aria-expanded', 'false'); };
+  expBtn.addEventListener('click', () => {
+    menu.hidden = !menu.hidden; expBtn.setAttribute('aria-expanded', String(!menu.hidden));
+    if (!menu.hidden) menu.querySelector('button').focus();
+  });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { closeMenu(); expBtn.focus(); } });
+  addEventListener('pointerdown', e => { if (!e.target.closest('.exp')) closeMenu(); });
+  menu.addEventListener('click', async e => {
+    const b = e.target.closest('[data-fmt]'); if (!b) return;
+    closeMenu(); dock.classList.add('busy');
+    try {
+      const onProgress = m => status.textContent = m;
+      if (scanMode) await ScannerExport.exportScan(b.dataset.fmt, slit, { onProgress });
+      else await ScannerExport.exportAs(b.dataset.fmt, drift, { onProgress });
+      status.textContent = 'Saved ' + b.dataset.fmt.toUpperCase() + '.';
+    } catch (err) {
+      console.error(err);
+      status.textContent = 'Export failed. ' + (err && err.message ? err.message : '');
+    } finally {
+      dock.classList.remove('busy');
+      setTimeout(() => { if (/^Saved/.test(status.textContent)) status.textContent = ''; }, 3000);
+    }
+  });
+
+  $('#theme').addEventListener('click', e => {
+    const on = document.body.classList.toggle('black');
+    e.currentTarget.textContent = on ? 'Paper' : 'Black';
+    if (slit) { slit.set({ background: getComputedStyle(document.body).backgroundColor }); slit.invalidate(); }
+    e.currentTarget.setAttribute('aria-pressed', on);
+  });
+  $('#adjust').addEventListener('click', e => {
+    const open = dock.classList.toggle('open');
+    e.currentTarget.setAttribute('aria-expanded', open);
+  });
+  $('#clean').addEventListener('click', () => scanMode ? slit.clear() : drift.clean());
+  $('#clearImgs').addEventListener('click', () => { images.splice(0).forEach(u => URL.revokeObjectURL(u)); imgEls.length = 0; render(); });
+  document.querySelectorAll('.tuner input').forEach(inp => inp.addEventListener('input', () => {
+    drift.set({ [inp.dataset.k]: +inp.value / (+inp.dataset.div || 1) });
+  }));
+
+  /* ---------- Scan mode (slit-scan) ---------- */
+  const scanSec = $('#scan'), head = $('#scanHead');
+  let scanMode = false, autoY = null;
+
+  // The source the scan head copies from: your words, over your images
+  function scanSource(scale, W, H) {
+    const c = document.createElement('canvas');
+    c.width = Math.round(W * scale); c.height = Math.round(H * scale);
+    const x = c.getContext('2d');
+    x.scale(scale, scale);
+    const cs = getComputedStyle(document.body);
+    x.fillStyle = cs.backgroundColor; x.fillRect(0, 0, W, H);
+    const ready = imgEls.filter(im => im.complete && im.naturalWidth);
+    ready.forEach((im, i) => {
+      const cw = W / ready.length, pad = Math.min(cw, H) * 0.06;
+      const k = Math.min((cw - pad * 2) / im.naturalWidth, (H - pad * 2) / im.naturalHeight);
+      const w = im.naturalWidth * k, h = im.naturalHeight * k;
+      x.drawImage(im, i * cw + (cw - w) / 2, (H - h) / 2, w, h);
+    });
+    const lines = currentLines();
+    if (lines.length) {
+      const [family, weight] = FONTS[$('#font').value];
+      let size = H * 0.8 / lines.length / 0.92;
+      x.font = `${weight} ${size}px ${family}`;
+      const widest = Math.max(...lines.map(l => x.measureText(l).width));
+      if (widest > W * 0.9) size *= W * 0.9 / widest;
+      x.font = `${weight} ${size}px ${family}`;
+      x.textAlign = 'center'; x.textBaseline = 'middle';
+      // over images, white text in difference mode stays readable on anything
+      if (ready.length) { x.globalCompositeOperation = 'difference'; x.fillStyle = '#fff'; } else x.fillStyle = cs.color;
+      const lh = size * 0.92, top = H / 2 - (lines.length - 1) * lh / 2;
+      lines.forEach((l, i) => x.fillText(l, W / 2, top + i * lh));
+    }
+    return c;
+  }
+
+  const slit = ScannerSlit.init({
+    canvas: $('#scanCanvas'),
+    source: scanSource,
+    background: getComputedStyle(document.body).backgroundColor
+  });
+
+  // Scroll moves the scan head: top of the section = top row, end of the section = bottom row
+  (function loop() {
+    if (scanMode && slit.height) {
+      let y;
+      if (autoY !== null) {
+        autoY += 3; y = autoY;
+        if (autoY >= slit.height - 1) autoY = null;
+      } else {
+        const r = scanSec.getBoundingClientRect();
+        const p = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
+        y = p * (slit.height - 1);
+      }
+      slit.setHead(y);
+      head.style.transform = `translateY(${y}px)`;
+    } else slit.setHead(null);
+    requestAnimationFrame(loop);
+  })();
+
+  document.querySelectorAll('.mode button').forEach(b => b.addEventListener('click', () => {
+    scanMode = b.dataset.mode === 'scan';
+    document.body.classList.toggle('scanmode', scanMode);
+    document.querySelectorAll('.mode button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    autoY = null;
+    if (scanMode) requestAnimationFrame(() => scrollTo({ top: scanSec.offsetTop, behavior: 'instant' }));
+  }));
+  $('#autoScan').addEventListener('click', () => { slit.clear(); scrollTo({ top: scanSec.offsetTop, behavior: 'instant' }); autoY = 0; });
+  document.querySelectorAll('.tuner input[data-s]').forEach(inp => inp.addEventListener('input', () => {
+    slit.set({ [inp.dataset.s]: +inp.value / (+inp.dataset.div || 1) });
+  }));
+
+  render();
+})();
+</script>
+</body>
+</html>
